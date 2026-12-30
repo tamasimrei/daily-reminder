@@ -7,7 +7,8 @@
 //
 // Reminder LED (external, GPIO4)
 //   off             done today, not time yet, or the clock isn't set
-//   on              time to do it, or no press was ever recorded
+//   on              time to do it, or no press since first start or factory
+//                   reset (at any hour, once the clock is synced)
 //   flashing 1/s    more than 26 hours since the last button press
 //   4 flashes 2/s   button press registered ("done"), then off
 //   1 s flicker     button held 8 s: today's "done" is reset

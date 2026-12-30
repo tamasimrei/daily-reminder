@@ -13,7 +13,7 @@ It only knows about button presses, not whether you really did it.
 | LED | Meaning |
 |---|---|
 | Off | Done today, not time yet, or the clock isn't set |
-| On | It's past the reminder time (7:00) and the button hasn't been pressed. A new or erased light is on at any hour until the first press |
+| On | It's past the reminder time (7:00) and the button hasn't been pressed. After first start or a factory reset, it's on at any hour once the time is synced, until the first press |
 | Flashing once a second | More than 26 hours since the last recorded press (not before the first press ever) |
 | 4 flashes, 2 per second, then off | Button press registered |
 | Fast flicker for 1 second | Button held for 8 seconds: today's press is reset |
@@ -76,7 +76,7 @@ Good to know:
 
 ### Factory reset
 
-Hold the button for 30 seconds, until the LED flashes rapidly, then let go. This erases the Wi-Fi details and all press times, and opens setup. There's no undo. The QR label stays valid.
+Hold the button for 30 seconds, until the LED flashes rapidly, then let go. This erases the Wi-Fi details and all press times, and opens setup. Once the time is synced again, the LED stays on until you press the button. There's no undo. The QR label stays valid.
 
 If you've already done today's task, press the button once after setup so the light doesn't remind you again.
 
@@ -138,7 +138,7 @@ Then run **Developer: Reload Window** from the Command Palette. If the errors re
 - **Late press:** a press before 3:00 am counts for the previous day.
 - **Second press on the same day:** ignored; the first time is kept.
 - **Missed day:** flashes until the button is pressed, including overnight.
-- **First use:** with no press recorded yet, the LED is on at any hour, but never shows the overdue flashing.
+- **First start or factory reset:** the LED flashes slowly until the time is synced, then stays on at any hour, as if the button hasn't been pressed yet today. It never shows the overdue flashing before the first press. A press during setup counts, so the LED then goes off after the sync.
 - **Power cut:** the last press time is saved, but the clock needs Wi-Fi again after a restart. A software reset or a reflash keeps the clock running, so the reminder LED works right away. The status LED still waits for a fresh sync.
 - **Press before the clock is set:** remembered, then recorded once the time is known.
 - **Pressing the button:** a press counts when you let go of the button.
