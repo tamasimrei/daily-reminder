@@ -1,0 +1,7 @@
+CONFIG_IDF_TARGET="esp32c3"
+
+# Super Mini boards have 4 MB of flash (ESP32-C3FH4)
+CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
+
+# Phones' browsers can send long headers to the setup page
+CONFIG_HTTPD_MAX_REQ_HDR_LEN=2048

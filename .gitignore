@@ -1,0 +1,15 @@
+# ESP-IDF build output
+build/
+managed_components/
+
+# Generated config (sdkconfig.defaults is the tracked source)
+sdkconfig
+sdkconfig.old
+
+# This unit's setup Wi-Fi password and QR label (made by the build)
+setup_wifi/
+__pycache__/
+
+# Editor / OS
+.vscode/
+.DS_Store

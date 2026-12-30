@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reminder light setup</title>
+<style>
+:root { color-scheme: light dark; --bg: #f6f3ee; --card: #fff; --text: #25211b; --soft: #6b6458; --line: #cfc7ba; --main: #8a4b00; --on-main: #fff; --bad: #a3261b }
+@media (prefers-color-scheme: dark) { :root { --bg: #191713; --card: #25221d; --text: #f3eee5; --soft: #b5ac9d; --line: #4d473d; --main: #ffb347; --on-main: #2a1900; --bad: #ff9c8f } }
+* { box-sizing: border-box }
+[hidden] { display: none !important }
+body { margin: 0; padding: 24px 16px 40px; background: var(--bg); color: var(--text); font: 17px/1.45 system-ui, sans-serif }
+main { max-width: 440px; margin: auto }
+h1 { font-size: 26px; line-height: 1.2; margin: 0 0 6px }
+p { margin: 0 0 16px }
+.soft { color: var(--soft) }
+label { display: block; font-weight: 600; margin: 0 0 6px }
+select, input:not([type=checkbox]), button { width: 100%; min-height: 50px; padding: 10px 14px; border-radius: 10px; font: inherit }
+select, input:not([type=checkbox]) { border: 1px solid var(--line); background: var(--card); color: var(--text); margin: 0 0 16px }
+button { border: 0; background: var(--main); color: var(--on-main); font-weight: 600 }
+button.plain { background: none; color: var(--main); min-height: 44px; padding: 8px }
+button:disabled { opacity: .55 }
+:focus-visible { outline: 3px solid var(--main); outline-offset: 2px }
+.show { display: flex; align-items: center; gap: 10px; font-weight: 400; min-height: 44px; margin: -10px 0 10px }
+.show input { width: 22px; height: 22px; margin: 0; accent-color: var(--main) }
+#problem { color: var(--bad); font-weight: 600 }
+</style>
+<main>
+<form id="form">
+  <h1>Connect to your Wi-Fi</h1>
+  <p class="soft">The light uses it to know the time.</p>
+  <p id="problem" role="alert" hidden></p>
+  <label for="list">Network</label>
+  <select id="list" disabled><option value="">Looking for networks…</option></select>
+  <div id="other" hidden>
+    <label for="ssid">Network name</label>
+    <input id="ssid" maxlength="32" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off">
+  </div>
+  <div id="secret">
+    <label for="pass">Password</label>
+    <input id="pass" type="password" maxlength="64" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off">
+    <label class="show"><input id="show" type="checkbox"> Show password</label>
+  </div>
+  <button id="go" disabled>Connect</button>
+  <button id="again" class="plain" type="button">Look for networks again</button>
+  <p class="soft">Only 2.4 GHz networks are listed, because the light can't use 5 GHz.</p>
+</form>
+<section id="result" aria-live="polite" hidden>
+  <h1 id="title"></h1>
+  <p id="text"></p>
+</section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const OTHER = '\n';        // can't clash with a real network's name
+const wait = ms => new Promise(done => setTimeout(done, ms));
+let networks = [];
+
+function ask(path, options = {}) {
+  const stop = new AbortController();
+  const timer = setTimeout(() => stop.abort(), 10000);
+  return fetch(path, { ...options, cache: 'no-store', signal: stop.signal }).finally(() => clearTimeout(timer));
+}
+
+function show(title, text) {
+  $('form').hidden = true;
+  $('result').hidden = false;
+  $('title').textContent = title;
+  $('text').textContent = text;
+}
+
+function showForm(problem) {
+  $('result').hidden = true;
+  $('form').hidden = false;
+  $('problem').hidden = !problem;
+  $('problem').textContent = problem || '';
+}
+
+function chosen() {
+  const other = $('list').value === OTHER;
+  const known = networks.find(n => n.ssid === $('list').value);
+  $('other').hidden = !other;
+  $('secret').hidden = !!known && known.open;
+}
+
+async function look() {
+  const before = $('list').value;
+  $('list').disabled = $('again').disabled = $('go').disabled = true;
+  $('list').replaceChildren(new Option('Looking for networks…', ''));
+  for (let i = 0; i < 4; i++) {
+    try {
+      const answer = await ask('/networks');
+      if (answer.ok) { networks = await answer.json(); break; }
+    } catch (e) { }
+    await wait(1500);
+  }
+  $('list').replaceChildren(...networks.map(n => new Option(n.ssid, n.ssid)), new Option('Other network…', OTHER));
+  if ([...$('list').options].some(o => o.value === before)) $('list').value = before;
+  $('list').disabled = $('again').disabled = $('go').disabled = false;
+  chosen();
+}
+
+async function follow(name) {
+  show('Connecting…', `Trying “${name}”. This can take half a minute.`);
+  let lost = 0;
+  while (true) {
+    await wait(1500);
+    let state;
+    try { state = (await (await ask('/status')).json()).state; lost = 0; } catch (e) { lost++; }
+    if (state === 'ok') return show('Connected', 'You can close this page, and your phone goes back to its usual Wi-Fi. The light stays on once it knows the time, until you press its button for the first time.');
+    if (state === 'password') return showForm(`“${name}” didn’t accept the password. Check it and try again.`);
+    if (state === 'missing') return showForm(`Couldn’t find “${name}”. Check the name, and that it’s a 2.4 GHz network.`);
+    if (state === 'failed' || state === 'none') return showForm(`Couldn’t connect to “${name}”. Move the light closer to the router and try again.`);
+    if (lost > 2) show('Look at the light', 'Your phone lost touch with it, which is common at this point. If the light stops flashing and stays on, it’s set up. If it’s still flashing slowly after a minute, scan the code again.');
+  }
+}
+
+$('list').onchange = chosen;
+$('again').onclick = look;
+$('show').onchange = () => { $('pass').type = $('show').checked ? 'text' : 'password'; };
+
+$('form').onsubmit = async event => {
+  event.preventDefault();
+  const name = $('list').value === OTHER ? $('ssid').value : $('list').value;
+  const pass = $('secret').hidden ? '' : $('pass').value;
+  const size = new TextEncoder().encode(name).length;
+  if (!size || size > 32) return showForm('Enter the network’s name.');
+  if (pass && new TextEncoder().encode(pass).length < 8) return showForm('A Wi-Fi password has at least 8 characters.');
+  const known = networks.find(n => n.ssid === name);
+  if (!pass && known && !known.open) return showForm('Enter the network’s password.');
+  $('go').disabled = true;
+  try {
+    const answer = await ask('/save', { method: 'POST', body: new URLSearchParams({ ssid: name, pass }) });
+    if (answer.ok || answer.status === 409) await follow(name);
+    else showForm('That name or password can’t be used. Check them and try again.');
+  } catch (e) {
+    showForm('Couldn’t reach the light. Check that your phone is still on its Wi-Fi.');
+  }
+  $('go').disabled = false;
+};
+
+look();
+</script>
+</html>
